@@ -1,0 +1,878 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Matemáticas de Colores</title>
+    <!-- Carga de Tailwind CSS para estilos -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Configuración para usar la fuente Inter -->
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        /* Animación para el feedback de error */
+        @keyframes shake {
+          0%, 100% { transform: translateX(0); }
+          25% { transform: translateX(-5px); }
+          75% { transform: translateX(5px); }
+        }
+        .animate-shake {
+          animation: shake 0.3s ease-in-out;
+        }
+    </style>
+    
+    <!-- LIBRERÍAS GLOBALES PARA COMPATIBILIDAD (Reemplaza los imports) -->
+    <!-- 1. React y ReactDOM para exposición global -->
+    <script src="https://unpkg.com/react@17/umd/react.development.js"></script>
+    <script src="https://unpkg.com/react-dom@17/umd/react-dom.development.js"></script>
+    <!-- 2. Babel para transpilación de JSX en el navegador -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+</head>
+<body>
+
+<div id="root"></div>
+
+<!-- El script principal usa type="text/babel" para procesar el JSX -->
+<script type="text/babel">
+    // React y ReactDOM son ahora variables globales gracias a los scripts cargados arriba.
+    const { useState, useEffect } = React;
+    
+    // Iconos de Lucide (Integrados como SVG simple)
+    const Check = (props) => <svg {...props} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>;
+    const RotateCcw = (props) => <svg {...props} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M1 4v6h6"/><path d="M23 20v-6h-6"/><path d="M20.49 9A9 9 0 0 0 5.64 5.64L1 10.27M23 13.73l-4.64 4.64A9 9 0 0 1 3.51 15"/></svg>;
+    const ArrowRight = (props) => <svg {...props} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>;
+    const Calculator = (props) => <svg {...props} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="4" y="2" width="16" height="20" rx="2" ry="2"></rect><line x1="8" y1="6" x2="16" y2="6"></line><line x1="8" y1="10" x2="16" y2="10"></line><line x1="8" y1="14" x2="16" y2="14"></line><line x1="8" y1="18" x2="16" y2="18"></line></svg>;
+    const BrainCircuit = (props) => <svg {...props} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 4.5a2.5 2.5 0 0 0-2.5 2.5v10a2.5 2.5 0 0 0 2.5 2.5"/><path d="M10 18h-.5a2.5 2.5 0 0 1-2.5-2.5v-7A2.5 2.5 0 0 1 9.5 6H10"/><path d="M12 4.5a2.5 2.5 0 0 1 2.5 2.5v10a2.5 2.5 0 0 1-2.5 2.5"/><path d="M14 18h.5a2.5 2.5 0 0 0 2.5-2.5v-7A2.5 2.5 0 0 0 14.5 6H14"/></svg>;
+    const Delete = (props) => <svg {...props} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 4H8l-7 8 7 8h13a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2z"></path><line x1="18" y1="9" x2="12" y2="15"></line><line x1="12" y1="9" x2="18" y2="15"></line></svg>;
+    const TrendingUp = (props) => <svg {...props} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"></polyline><polyline points="16 7 22 7 22 13"></polyline></svg>;
+    
+    // Función de la aplicación (Mismo código que App.jsx)
+    const App = () => {
+      // Configuración
+      const [digits, setDigits] = useState(1);
+      const [operation, setOperation] = useState('add'); // 'add' or 'sub'
+      const [difficulty, setDifficulty] = useState('simple'); // 'simple' (Sin llevar) | 'normal' (Con llevadas)
+      const [summandsCount, setSummandsCount] = useState(2); // 2 or 3 summands (only for 'add')
+      
+      // Estado para el ingreso de respuesta (Ahora como un array [Unidades, Decenas, Centenas, ...])
+      // Index 0 = Unidades, 1 = Decenas, 2 = Centenas
+      const [answerDigits, setAnswerDigits] = useState([]);
+      const [activeDigitIndex, setActiveDigitIndex] = useState(0); // 0 = Unidades, 1 = Decenas, ...
+      const [maxAnswerLength, setMaxAnswerLength] = useState(0); // Máxima longitud posible de la respuesta
+      
+      // Estado del juego
+      const [num1, setNum1] = useState(0);
+      const [num2, setNum2] = useState(0);
+      const [num3, setNum3] = useState(0); 
+      const [feedback, setFeedback] = useState(null); // null, 'correct', 'incorrect', 'incomplete'
+      
+      // Estado para apoyos visuales
+      const [crossedDots, setCrossedDots] = useState({});
+      // Estado para las llevadas (carry-over) toggled por el usuario: 1: Decenas, 2: Centenas (bool)
+      const [carries, setCarries] = useState({ 1: false, 2: false }); 
+      // NEW: Almacena la llevada correcta (0, 1 o 2) para cada columna: {1: 1, 2: 0}
+      const [correctCarries, setCorrectCarries] = useState({}); 
+
+      // Utilidad para generar random entre min y max
+      const randomInt = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
+
+      /**
+       * NEW: Calcula el valor de llevada correcto (0, 1 o 2) para las columnas de Decenas (1) y Centenas (2).
+       */
+      const calculateCorrectCarries = (n1, n2, n3) => {
+        // Asumimos un máximo de 3 dígitos para el cálculo
+        const maxCalcDigits = 3; 
+        const P1_display = n1.toString().padStart(maxCalcDigits, '0');
+        const P2_display = n2.toString().padStart(maxCalcDigits, '0');
+        const P3_display = n3.toString().padStart(maxCalcDigits, '0');
+
+        let carriesMap = {}; // {1: carryValueForTens, 2: carryValueForHundreds}
+        let carryIn = 0;
+
+        // Iterar sobre columnas de derecha a izquierda: 2 (Unidades), 1 (Decenas), 0 (Centenas)
+        for (let i = maxCalcDigits - 1; i >= 0; i--) {
+            const d1 = parseInt(P1_display[i]);
+            const d2 = parseInt(P2_display[i]);
+            // Solo incluimos d3 si n3 es diferente de 0 (maneja 2 o 3 sumandos)
+            const d3 = (n3 !== 0) ? parseInt(P3_display[i]) : 0; 
+            
+            const columnSum = d1 + d2 + d3 + carryIn;
+            const carryOut = Math.floor(columnSum / 10);
+            
+            // Index 1 (Decenas) viene de i=2 (Unidades)
+            if (i === 2 && carryOut > 0) { carriesMap[1] = carryOut; }
+            // Index 2 (Centenas) viene de i=1 (Decenas)
+            else if (i === 1 && carryOut > 0) { carriesMap[2] = carryOut; }
+            
+            carryIn = carryOut;
+        }
+
+        return carriesMap;
+      };
+
+      // Generar nuevos números
+      const generateNumbers = () => {
+        let n1 = 0;
+        let n2 = 0;
+        let n3 = 0;
+
+        const maxDigits = 3; 
+        
+        if (operation === 'sub') {
+            setSummandsCount(2); 
+        }
+
+        if (difficulty === 'normal') {
+          let min = Math.pow(10, digits - 1);
+          let max = Math.pow(10, digits) - 1;
+
+          if (digits === 1) min = 0;
+
+          if (digits === maxDigits && operation === 'add') {
+             max = summandsCount === 2 ? 700 : 400; 
+          }
+
+          n1 = randomInt(min, max);
+          n2 = randomInt(min, max);
+
+          if (operation === 'add' && summandsCount === 3) {
+              const currentSum = n1 + n2;
+              const remainingMax = 999 - currentSum;
+              let n3Max = Math.min(Math.pow(10, digits) - 1, remainingMax);
+              if (n3Max < min) n3Max = min; 
+              // Aseguramos n3 sea al menos 1 para no tener 3er sumando de 0 si se seleccionó 3
+              n3 = randomInt(min > 0 ? min : 1, n3Max); 
+          } else if (operation === 'sub') {
+            if (n1 < n2) {
+              [n1, n2] = [n2, n1];
+            }
+          }
+
+        } else {
+          // --- MODO SIMPLE (Sin llevar) ---
+          let n1Str = "";
+          let n2Str = "";
+          let n3Str = "";
+
+          for (let i = 0; i < digits; i++) {
+            const isMSD = i === 0;
+            let d1, d2, d3 = 0;
+            
+            if (operation === 'add') {
+              if (summandsCount === 3) {
+                  // Ajuste para simple: la suma de los 3 dígitos de la columna debe ser <= 9
+                  d1 = (isMSD && digits > 1) ? randomInt(1, 7) : randomInt(0, 9);
+                  d2 = randomInt(0, 9 - d1);
+                  d3 = randomInt(0, 9 - d1 - d2);
+                  
+                   if (isMSD && digits > 1 && d1 === 0 && d2 === 0 && d3 === 0) {
+                       d1 = 1; d2 = 0; d3 = 0;
+                   }
+
+              } else { 
+                  if (digits === 1) { d1 = randomInt(0, 9); d2 = randomInt(0, 9 - d1); } 
+                  else if (isMSD) { d1 = randomInt(1, 8); d2 = randomInt(1, 9 - d1); } 
+                  else { d1 = randomInt(0, 9); d2 = randomInt(0, 9 - d1); }
+                  d3 = 0;
+              }
+
+            } else {
+              // Subtraction logic (2 operandos)
+              if (digits === 1) { d1 = randomInt(0, 9); d2 = randomInt(0, d1); } 
+              else if (isMSD) { d1 = randomInt(1, 9); d2 = randomInt(1, d1); } 
+              else { d1 = randomInt(0, 9); d2 = randomInt(0, d1); }
+              d3 = 0;
+            }
+
+            n1Str += d1;
+            n2Str += d2;
+            n3Str += d3; 
+          }
+          
+          n1 = parseInt(n1Str, 10);
+          n2 = parseInt(n2Str, 10);
+          n3 = parseInt(n3Str, 10);
+        }
+
+        const correctResult = operation === 'add' ? n1 + n2 + n3 : n1 - n2;
+        // La longitud máxima es la del resultado, pero limitada a 3 cifras para la práctica.
+        const maxLen = Math.min(correctResult.toString().length, 3); 
+        
+        // NEW: Calcular y guardar las llevadas correctas si aplica
+        if (operation === 'add' && difficulty === 'normal') {
+          // Usamos los números generados, n3 será 0 si son 2 sumandos, lo cual es correcto.
+          setCorrectCarries(calculateCorrectCarries(n1, n2, n3)); 
+        } else {
+          setCorrectCarries({});
+        }
+
+        setNum1(n1);
+        setNum2(n2);
+        setNum3(n3);
+        setMaxAnswerLength(maxLen);
+        
+        // Inicializar el array de respuesta con la longitud máxima.
+        setAnswerDigits(Array(maxLen).fill('')); 
+        
+        setActiveDigitIndex(0); 
+        setFeedback(null);
+        setCrossedDots({});
+        setCarries({ 1: false, 2: false }); // Reset user toggled carries
+      };
+
+      // Efecto para regenerar cuando cambia cualquier configuración
+      useEffect(() => {
+        if (operation === 'sub' && summandsCount !== 2) {
+          setSummandsCount(2);
+        }
+        generateNumbers();
+      }, [digits, operation, difficulty, summandsCount]);
+
+      // Toggle carry-over state
+      const toggleCarry = (position) => {
+          if (feedback === 'correct' || operation !== 'add' || difficulty !== 'normal') return;
+          setCarries(prev => ({
+              ...prev,
+              [position]: !prev[position]
+          }));
+      };
+      
+      // Manejadores de entrada
+      const handleNumberClick = (num) => {
+        if (feedback === 'correct') return;
+
+        if (digits === 1) {
+            // --- MODO 1 CIFRA (Entrada simple, permite 2 dígitos para 10-18) ---
+            const currentAnswer = answerDigits[0] || '';
+            const correctResult = operation === 'add' ? num1 + num2 + num3 : num1 - num2;
+            
+            // Limitar la longitud a la del resultado correcto
+            if (currentAnswer.length >= correctResult.toString().length) return;
+            
+            const newAnswer = currentAnswer + num.toString();
+            setAnswerDigits([newAnswer]); 
+        } else {
+            // --- MODO MULTI-CIFRA (Entrada paso a paso: U -> D -> C) ---
+            // activeDigitIndex es el índice de answerDigits a rellenar (0, 1, 2)
+            if (activeDigitIndex >= maxAnswerLength) return; 
+
+            setAnswerDigits(prev => {
+                const newDigits = [...prev];
+                newDigits[activeDigitIndex] = num.toString(); // Rellenar slot U, D o C
+                return newDigits;
+            });
+
+            // Avanzar automáticamente al siguiente slot (Decenas, Centenas)
+            if (activeDigitIndex < maxAnswerLength - 1) {
+                setActiveDigitIndex(prev => prev + 1);
+            }
+        }
+        setFeedback(null);
+      };
+      
+      const handleDeleteDigit = () => {
+        if (feedback === 'correct') return;
+
+        if (digits === 1) {
+            // --- MODO 1 CIFRA: Borrado simple ---
+            const currentAnswer = answerDigits[0] || '';
+            setAnswerDigits([currentAnswer.slice(0, -1)]);
+        } else {
+            // --- MODO MULTI-CIFRA: Retroceder y borrar ---
+            setAnswerDigits(prev => {
+                const newDigits = [...prev];
+                // 1. Si el slot actual está lleno, lo borramos.
+                if (newDigits[activeDigitIndex] !== '') {
+                    newDigits[activeDigitIndex] = '';
+                } else if (activeDigitIndex > 0) {
+                    // 2. Si el slot actual está vacío, retrocedemos y borramos el anterior.
+                    // Retrocede de C a D, o de D a U
+                    newDigits[activeDigitIndex - 1] = '';
+                    setActiveDigitIndex(prevIndex => prevIndex - 1);
+                }
+                return newDigits;
+            });
+        }
+        setFeedback(null);
+      };
+
+      const handleReset = () => {
+        const correctResult = operation === 'add' ? num1 + num2 + num3 : num1 - num2;
+        const maxLen = Math.min(correctResult.toString().length, 3);
+        setMaxAnswerLength(maxLen);
+        setAnswerDigits(Array(maxLen).fill(''));
+        setActiveDigitIndex(0);
+        setFeedback(null);
+        setCrossedDots({});
+        setCarries({ 1: false, 2: false }); 
+      };
+
+      const checkAnswer = () => {
+        const correctResult = operation === 'add' ? num1 + num2 + num3 : num1 - num2;
+        const correctResultStr = correctResult.toString();
+        
+        let userVal = NaN;
+
+        if (digits === 1) {
+            // --- MODO 1 CIFRA (Comprobación simple) ---
+            const userAnsStr = answerDigits[0] || '';
+            if (userAnsStr === '') return;
+            userVal = parseInt(userAnsStr, 10);
+            
+            if (userAnsStr.length !== correctResultStr.length) {
+                setFeedback('incomplete');
+                return;
+            }
+
+        } else {
+            // --- MODO MULTI-CIFRA (Comprobación paso a paso) ---
+            const filledDigits = answerDigits.filter(d => d !== '').length;
+
+            if (filledDigits < correctResultStr.length) {
+                setFeedback('incomplete');
+                return;
+            }
+            
+            // Reconstruir el número: [U, D, C] -> [C, D, U] string (para parsear)
+            // Usamos solo la longitud necesaria y luego invertimos para el orden correcto de valor (MSD primero)
+            const reconstructedUserAnswer = [...answerDigits]
+                .slice(0, correctResultStr.length) 
+                .reverse() 
+                .join('');
+
+            userVal = parseInt(reconstructedUserAnswer, 10);
+        }
+
+        if (userVal === correctResult) {
+          setFeedback('correct');
+        } else {
+          setFeedback('incorrect');
+        }
+      };
+
+      // Lógica de colores (Unidad=Azul, Decena=Rojo, Centena=Verde)
+      // positionFromRight: 0 = Unidades, 1 = Decenas, 2 = Centenas
+      const getDigitColorClass = (positionFromRight) => {
+        const pos = positionFromRight % 3; 
+        if (pos === 0) return 'text-blue-600'; // Unidades (Azul)
+        if (pos === 1) return 'text-red-500';  // Decenas (Rojo)
+        if (pos === 2) return 'text-green-600'; // Centenas (Verde)
+        return 'text-gray-800';
+      };
+
+      // Renderiza números con colores (usado para num1, num2 y num3)
+      const renderColoredNumber = (number) => {
+        const strNum = number.toString();
+        
+        // Para alinear con el máximo de slots de la respuesta (maxAnswerLength)
+        const maxColumns = Math.max(digits, maxAnswerLength); 
+        const paddedStr = strNum.padStart(maxColumns, ' ');
+
+        return (
+          <div className="flex justify-end tracking-widest font-bold text-4xl sm:text-6xl font-mono">
+            {/* Iteramos de MSD a LSD, usando el padding para alinear a la derecha */}
+            {paddedStr.split('').map((digit, index) => {
+              if (digit === ' ') {
+                // El ancho de este espaciador es CRUCIAL para la alineación. Debe ser el mismo que el slot.
+                return <span key={index} className="w-10 sm:w-14"></span>; 
+              }
+              // Posición desde la derecha: 0 para unidades, 1 para decenas, etc.
+              const posFromRight = maxColumns - 1 - index; 
+              return (
+                <span key={index} className={`w-10 sm:w-14 text-right ${getDigitColorClass(posFromRight)}`}>
+                  {digit}
+                </span>
+              );
+            })}
+          </div>
+        );
+      };
+      
+      // Renderiza los botones de llevada (Ahora soporta +2)
+      const renderCarryOverIndicators = () => {
+          // Solo para suma, multi-cifras y con llevadas
+          if (operation !== 'add' || digits === 1 || difficulty !== 'normal') return null;
+
+          // Definimos las 3 posibles columnas de la respuesta [C, D, U] y su índice (desde la derecha)
+          const COLUMNS = [
+              { index: 2, label: 'C' }, // Centenas
+              { index: 1, label: 'D' }, // Decenas
+              { index: 0, label: 'U' }, // Unidades
+          ];
+          
+          // Filtramos para mostrar solo las columnas necesarias para el resultado
+          // y mapeamos en el orden C, D, U (de izquierda a derecha en la pantalla)
+          const displayColumns = COLUMNS.filter(col => col.index < maxAnswerLength);
+
+          return (
+              // Alineado con el área de la suma
+              <div className="absolute top-[-25px] right-6 sm:right-8 flex justify-end w-auto overflow-hidden pointer-events-none">
+                  {displayColumns.map((col) => {
+                      const isActive = carries[col.index];
+                      
+                      // El botón de llevada solo debe ir sobre D (index 1) y C (index 2)
+                      const shouldRenderButton = col.index > 0;
+                      
+                      if (!shouldRenderButton) {
+                          // Espaciador para Unidades (Index 0)
+                          return <div key={col.index} className="w-10 sm:w-14 h-8"></div>;
+                      }
+
+                      // NEW: Obtenemos el valor de llevada correcto (0, 1, o 2)
+                      const correctCarryValue = correctCarries[col.index] || 0; 
+                      
+                      // Etiqueta a mostrar cuando está activo
+                      const carryDisplayValue = `+${correctCarryValue > 0 ? correctCarryValue : 1}`;
+                      
+                      let carryStyles = '';
+                      if (isActive) {
+                          if (correctCarryValue === 2) {
+                              // Naranja para +2
+                              carryStyles = 'bg-orange-600 border-orange-800 text-white transform scale-110';
+                          } else { 
+                              // Amarillo para +1 (o si el usuario lo toggled sin que sea necesaria una llevada de 2)
+                              carryStyles = 'bg-yellow-400 border-yellow-600 text-slate-800 transform scale-110';
+                          }
+                      } else {
+                          // Estilo inactivo
+                          carryStyles = 'bg-white border-slate-300 text-slate-400 hover:bg-slate-50';
+                      }
+
+                      // Botón para Decenas (1) o Centenas (2)
+                      return (
+                          <div 
+                              key={col.index} 
+                              className="w-10 sm:w-14 h-8 flex items-end justify-center pointer-events-auto" 
+                              onClick={(e) => {
+                                  e.stopPropagation();
+                                  toggleCarry(col.index);
+                              }}
+                          >
+                              <button
+                                  className={`w-6 h-6 rounded-full border font-bold text-xs flex items-center justify-center transition-all shadow-sm
+                                    ${carryStyles}
+                                  `}
+                              >
+                                  {isActive ? carryDisplayValue : `+${col.label}`} 
+                              </button>
+                          </div>
+                      );
+                  })}
+              </div>
+          );
+      };
+
+      // Renderiza la entrada de la respuesta
+      const renderAnswerInput = () => {
+        const commonClasses = `font-mono font-bold transition-colors`;
+        const isMultiDigit = digits > 1;
+        const isCorrect = feedback === 'correct';
+
+        if (!isMultiDigit) {
+          // --- MODO 1 CIFRA: Single Input Box ---
+          const displayAnswer = answerDigits[0] || '';
+          const strAns = displayAnswer.padStart(2, ' ').trimStart(); // Permite hasta 2 dígitos (ej. 12)
+          const len = strAns.length;
+
+          return (
+            <div className={`text-4xl sm:text-6xl min-h-[50px] sm:min-h-[60px] flex items-center justify-end w-full px-2 rounded-lg
+                ${feedback === 'correct' ? 'text-green-600 bg-green-50' : ''}
+                ${feedback === 'incorrect' ? 'text-red-500 bg-red-50' : ''}
+                ${!feedback && 'bg-white border-2 border-slate-100 text-slate-800'} 
+                ${commonClasses}
+            `}>
+              {strAns.split('').map((digit, index) => {
+                  if (digit === ' ') return <span key={index}></span>;
+                  // Posición desde la derecha: 0 para unidades, 1 para decenas.
+                  const posFromRight = len - 1 - index; 
+                  const colorClass = getDigitColorClass(posFromRight); 
+                  return (
+                      <span key={index} className={colorClass}>
+                          {digit}
+                      </span>
+                  );
+              })}
+              <span className={`animate-pulse w-0.5 h-8 bg-slate-400 ml-1 ${feedback ? 'hidden' : 'block'}`}></span>
+            </div>
+          );
+        }
+
+        // --- MODO MULTI-CIFRA: Step-by-Step Slots ---
+        const displayLength = maxAnswerLength;
+        const isOverFlow = displayLength > digits && digits > 1; 
+        const POSITIONS_SHORT = ['U', 'D', 'C']; 
+
+        return (
+          <div className="flex flex-col items-end border-t border-slate-400 mt-2 pt-2">
+            
+            {/* Column Labels for Guidance (C, D, U) */}
+            {isOverFlow && (
+                <div className="flex justify-end text-[10px] text-slate-500 font-semibold mb-1">
+                     {/* Iteramos de MSD a LSD (2, 1, 0) para renderizar C, D, U de izq a dcha */}
+                     {[...Array(displayLength)].map((_, i) => {
+                         const index = displayLength - 1 - i; // Índice: 2 (C), 1 (D), 0 (U)
+                         const posFromRight = index; 
+                         const isOverflowSlot = index >= digits; // True si es la columna extra (Centenas)
+                         
+                         return (
+                             <div 
+                                 key={`label-${index}`} 
+                                 className={`w-10 sm:w-14 text-center transition-colors`}
+                                 title={POSITIONS_SHORT[posFromRight]}
+                             >
+                                 <span className={isOverflowSlot ? getDigitColorClass(posFromRight) + ' font-extrabold' : 'text-slate-500'}>
+                                     {POSITIONS_SHORT[posFromRight]}
+                                 </span>
+                             </div>
+                         );
+                     })}
+                </div>
+            )}
+
+            {/* The Input Slots */}
+            <div className="flex justify-end">
+                {/* Iteramos de MSD a LSD (2, 1, 0) para renderizar C, D, U de izq a dcha */}
+                {[...Array(displayLength)].map((_, i) => {
+                    const index = displayLength - 1 - i; // answerDigits index: 2 (C), 1 (D), 0 (U)
+                    
+                    const posFromRight = index; 
+                    const digitValue = answerDigits[index] || '';
+                    const isCurrentActive = index === activeDigitIndex;
+
+                    // Color posicional aplicado
+                    const textColor = digitValue !== '' 
+                        ? getDigitColorClass(posFromRight) 
+                        : 'text-slate-700'; 
+                    
+                    const slotClasses = `
+                        w-10 sm:w-14 h-12 sm:h-16 flex items-center justify-center 
+                        relative text-4xl sm:text-6xl border-r border-slate-200
+                        ${commonClasses}
+                        ${textColor}
+                        ${isCorrect ? 'bg-green-100/50' : ''}
+                        ${feedback === 'incorrect' && digitValue !== '' ? 'bg-red-100/50' : ''}
+                        ${isCurrentActive ? 'bg-yellow-100 shadow-inner' : 'hover:bg-slate-100/70'}
+                    `;
+
+                    return (
+                        <div 
+                            key={index} 
+                            className={slotClasses}
+                            // Permite seleccionar el slot para sobrescribir
+                            onClick={() => setActiveDigitIndex(index)} 
+                        >
+                            {digitValue || (isCurrentActive ? <span className="text-gray-400 animate-pulse">_</span> : '')}
+                        </div>
+                    );
+                })} 
+            </div>
+          </div>
+        );
+      };
+      
+      const renderVisualAids = () => {
+        if (digits !== 1) return null;
+
+        if (operation === 'add') {
+          return (
+            <div className="flex flex-wrap gap-4 sm:gap-8 justify-center items-center my-4 p-4 bg-blue-50 rounded-xl border-2 border-dashed border-blue-200">
+              
+              {/* Lógica de puntos para sumas de 1 cifra */}
+              <div className="text-center">
+                <div className="flex flex-wrap gap-2 justify-center max-w-[150px]">
+                  {[...Array(num1)].map((_, i) => (
+                    <div key={`n1-${i}`} className="w-4 h-4 sm:w-6 sm:h-6 rounded-full bg-blue-500 shadow-sm animate-bounce-in"></div>
+                  ))}
+                  {num1 === 0 && <span className="text-gray-400 text-sm">Cero</span>}
+                </div>
+              </div>
+              
+              <div className="text-2xl text-gray-400">+</div>
+              
+              <div className="text-center">
+                <div className="flex flex-wrap gap-2 justify-center max-w-[150px]">
+                  {[...Array(num2)].map((_, i) => (
+                    <div key={`n2-${i}`} className="w-4 h-4 sm:w-6 sm:h-6 rounded-full bg-blue-500 shadow-sm animate-bounce-in"></div>
+                  ))}
+                  {num2 === 0 && <span className="text-gray-400 text-sm">Cero</span>}
+                </div>
+              </div>
+              
+              {summandsCount === 3 && (
+                <>
+                  <div className="text-2xl text-gray-400">+</div>
+                  <div className="text-center">
+                    <div className="flex flex-wrap gap-2 justify-center max-w-[150px]">
+                      {[...Array(num3)].map((_, i) => (
+                        <div key={`n3-${i}`} className="w-4 h-4 sm:w-6 sm:h-6 rounded-full bg-blue-500 shadow-sm animate-bounce-in"></div>
+                      ))}
+                      {num3 === 0 && <span className="text-gray-400 text-sm">Cero</span>}
+                    </div>
+                  </div>
+                </>
+              )}
+
+            </div>
+          );
+        } else {
+          // Resta interactiva con cruces
+          return (
+            <div className="flex flex-col items-center my-4 p-4 bg-red-50 rounded-xl border-2 border-dashed border-red-200">
+              <p className="text-sm text-red-800 mb-2 font-medium">¡Toca las bolitas para tachar {num2}!</p>
+              <div className="flex flex-wrap gap-3 justify-center max-w-[250px]">
+                {[...Array(num1)].map((_, i) => {
+                  const isCrossed = crossedDots[i];
+                  return (
+                    <button
+                      key={`sub-${i}`}
+                      onClick={() => setCrossedDots(prev => ({ ...prev, [i]: !prev[i] }))}
+                      className={`relative w-6 h-6 sm:w-8 sm:h-8 rounded-full border-2 transition-all duration-200 flex items-center justify-center
+                        ${isCrossed 
+                          ? 'bg-red-100 border-red-300' 
+                          : 'bg-blue-500 border-blue-600 shadow-md hover:scale-110'
+                        }`}
+                    >
+                      {isCrossed && <div className="absolute w-5/6 h-0.5 bg-red-600 rotate-45"></div>}
+                      {isCrossed && <div className="absolute w-5/6 h-0.5 bg-red-600 -rotate-45"></div>}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          );
+        }
+      };
+
+      return (
+        <div className="min-h-screen bg-slate-100 py-6 px-4 font-sans select-none">
+          <div className="max-w-lg mx-auto bg-white rounded-3xl shadow-xl overflow-hidden">
+            
+            {/* Header / Configuración */}
+            <div className="bg-slate-800 p-4 text-white">
+              <div className="flex justify-between items-center mb-4">
+                <h1 className="text-xl font-bold flex items-center gap-2">
+                  <Calculator className="w-6 h-6 text-yellow-400" />
+                  Matemáticas de Colores
+                </h1>
+                <button 
+                  onClick={generateNumbers}
+                  className="bg-yellow-500 hover:bg-yellow-600 text-slate-900 px-3 py-1 rounded-full text-sm font-bold flex items-center gap-1 transition-colors"
+                >
+                  <ArrowRight className="w-4 h-4" />
+                  Siguiente
+                </button>
+              </div>
+
+              <div className="space-y-3">
+                {/* Fila 1: Operación y Cifras */}
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="flex flex-col">
+                    <label className="text-[10px] text-slate-400 mb-1 uppercase tracking-wider">Operación</label>
+                    <div className="flex bg-slate-700 rounded-lg p-1">
+                      <button
+                        onClick={() => setOperation('add')}
+                        className={`flex-1 py-1 rounded-md text-xs sm:text-sm font-medium transition-all ${operation === 'add' ? 'bg-blue-500 text-white shadow' : 'text-slate-300 hover:text-white'}`}
+                      >
+                        Sumar (+)
+                      </button>
+                      <button
+                        onClick={() => setOperation('sub')}
+                        className={`flex-1 py-1 rounded-md text-xs sm:text-sm font-medium transition-all ${operation === 'sub' ? 'bg-red-500 text-white shadow' : 'text-slate-300 hover:text-white'}`}
+                      >
+                        Restar (-)
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col">
+                    <label className="text-[10px] text-slate-400 mb-1 uppercase tracking-wider">Cifras</label>
+                    <select 
+                      value={digits} 
+                      onChange={(e) => setDigits(Number(e.target.value))}
+                      className="bg-slate-700 text-white rounded-lg py-1.5 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400 w-full"
+                    >
+                      {[1, 2, 3].map(d => (
+                        <option key={d} value={d}>{d} {d === 1 ? 'Cifra' : 'Cifras'}</option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                {/* Fila 2: Dificultad (Llevando / Sin llevar) */}
+                <div className="flex flex-col">
+                    <label className="text-[10px] text-slate-400 mb-1 uppercase tracking-wider flex items-center gap-1">
+                      <BrainCircuit className="w-3 h-3" />
+                      Dificultad
+                    </label>
+                    <div className="flex bg-slate-700 rounded-lg p-1">
+                      <button
+                        onClick={() => setDifficulty('simple')}
+                        className={`flex-1 py-1 rounded-md text-xs sm:text-sm font-medium transition-all ${difficulty === 'simple' ? 'bg-emerald-500 text-white shadow' : 'text-slate-300 hover:text-white'}`}
+                      >
+                        Sin llevar (Fácil)
+                      </button>
+                      <button
+                        onClick={() => setDifficulty('normal')}
+                        className={`flex-1 py-1 rounded-md text-xs sm:text-sm font-medium transition-all ${difficulty === 'normal' ? 'bg-purple-500 text-white shadow' : 'text-slate-300 hover:text-white'}`}
+                      >
+                        Con llevadas (Normal)
+                      </button>
+                    </div>
+                </div>
+                
+                {/* Fila 3: Número de Sumandos (Solo para suma) */}
+                {operation === 'add' && (
+                    <div className="flex flex-col">
+                        <label className="text-[10px] text-slate-400 mb-1 uppercase tracking-wider flex items-center gap-1">
+                            <TrendingUp className="w-3 h-3" />
+                            Nº de Sumandos
+                        </label>
+                        <div className="flex bg-slate-700 rounded-lg p-1">
+                            <button
+                                onClick={() => setSummandsCount(2)}
+                                className={`flex-1 py-1 rounded-md text-xs sm:text-sm font-medium transition-all ${summandsCount === 2 ? 'bg-indigo-500 text-white shadow' : 'text-slate-300 hover:text-white'}`}
+                            >
+                                2 Sumandos
+                            </button>
+                            <button
+                                onClick={() => setSummandsCount(3)}
+                                className={`flex-1 py-1 rounded-md text-xs sm:text-sm font-medium transition-all ${summandsCount === 3 ? 'bg-indigo-500 text-white shadow' : 'text-slate-300 hover:text-white'}`}
+                            >
+                                3 Sumandos
+                            </button>
+                        </div>
+                    </div>
+                )}
+                
+              </div>
+            </div>
+
+            {/* Zona de Juego */}
+            <div className="p-4 sm:p-6">
+              
+              {renderVisualAids()}
+
+              {/* Problema Matemático */}
+              <div className="flex flex-col items-center justify-center mb-6 sm:mb-8">
+                <div className="bg-slate-50 px-6 py-4 sm:px-8 sm:py-6 rounded-2xl border border-slate-200 shadow-inner w-full max-w-xs relative">
+                  
+                  {/* Indicadores de Llevada (+1 / +2) */}
+                  {renderCarryOverIndicators()}
+
+                  <div className="flex flex-col items-end w-full">
+                    {/* Números a sumar/restar */}
+                    {renderColoredNumber(num1)}
+                    <div className="flex items-center w-full justify-end relative mt-1">
+                      <span className="absolute left-0 text-4xl sm:text-5xl text-slate-400 font-bold">
+                        {operation === 'add' ? '+' : '-'}
+                      </span>
+                      {renderColoredNumber(num2)}
+                    </div>
+
+                    {operation === 'add' && summandsCount === 3 && (
+                        <div className="flex items-center w-full justify-end relative mt-1"> 
+                            <span className="absolute left-0 text-4xl sm:text-5xl text-slate-400 font-bold">
+                                +
+                            </span>
+                            {renderColoredNumber(num3)}
+                        </div>
+                    )}
+                    
+                    {/* Línea de separación */}
+                    <div className="w-full h-1 bg-slate-800 mt-2 mb-2 rounded-full"></div>
+                    
+                    {/* Respuesta */}
+                    {renderAnswerInput()}
+                  </div>
+                </div>
+
+                <div className="h-8 mt-2">
+                  {feedback === 'correct' && (
+                    <span className="text-green-600 font-bold text-lg flex items-center gap-2 animate-bounce">
+                      <Check className="w-5 h-5" /> ¡Excelente!
+                    </span>
+                  )}
+                  {feedback === 'incorrect' && (
+                    <span className="text-red-500 font-bold text-lg flex items-center gap-2 animate-shake">
+                      ¡Sigue intentándolo!
+                    </span>
+                  )}
+                  {feedback === 'incomplete' && (
+                    <span className="text-orange-500 font-bold text-lg flex items-center gap-2">
+                      ¡Faltan dígitos por ingresar!
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              {/* Teclado */}
+              <div className="grid grid-cols-3 gap-2 sm:gap-3 max-w-xs mx-auto">
+                {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((num) => (
+                  <button
+                    key={num}
+                    onClick={() => handleNumberClick(num.toString())}
+                    className="bg-white border-b-4 border-slate-200 hover:border-slate-300 hover:bg-slate-50 active:border-b-0 active:translate-y-1 text-slate-700 text-2xl font-bold rounded-xl py-3 sm:py-4 transition-all shadow-sm"
+                  >
+                    {num}
+                  </button>
+                ))}
+                
+                <button
+                  onClick={handleDeleteDigit}
+                  className="bg-red-100 border-b-4 border-red-200 hover:border-red-300 text-red-600 rounded-xl py-3 sm:py-4 flex items-center justify-center active:border-b-0 active:translate-y-1 transition-all"
+                  title="Borrar dígito"
+                >
+                  <Delete className="w-6 h-6" />
+                </button>
+                
+                <button
+                  onClick={() => handleNumberClick('0')}
+                  className="bg-white border-b-4 border-slate-200 hover:border-slate-300 hover:bg-slate-50 active:border-b-0 active:translate-y-1 text-slate-700 text-2xl font-bold rounded-xl py-3 sm:py-4 transition-all shadow-sm"
+                >
+                  0
+                </button>
+                
+                <button
+                  onClick={handleReset}
+                  className="bg-orange-100 border-b-4 border-orange-200 hover:border-orange-300 text-orange-600 rounded-xl py-3 sm:py-4 flex items-center justify-center active:border-b-0 active:translate-y-1 transition-all"
+                  title="Reiniciar intento completo"
+                >
+                  <RotateCcw className="w-6 h-6" />
+                </button>
+
+                <div className="col-span-3">
+                  <button
+                    onClick={checkAnswer}
+                    className="w-full bg-green-500 border-b-4 border-green-700 hover:bg-green-400 text-white rounded-xl py-3 sm:py-4 flex items-center justify-center active:border-b-0 active:translate-y-1 transition-all shadow-md mt-2"
+                    title="Comprobar respuesta"
+                  >
+                    <Check className="w-8 h-8 mr-2" /> Comprobar
+                  </button>
+                </div>
+              </div>
+
+              {/* Leyenda */}
+              <div className="mt-8 flex justify-center gap-4 text-[10px] sm:text-xs font-medium text-slate-500 uppercase tracking-wider">
+                <div className="flex items-center gap-1">
+                  <div className="w-2 h-2 sm:w-3 sm:h-3 rounded-full bg-green-600"></div> Centenas
+                </div>
+                <div className="flex items-center gap-1">
+                  <div className="w-2 h-2 sm:w-3 sm:h-3 rounded-full bg-red-500"></div> Decenas
+                </div>
+                <div className="flex items-center gap-1">
+                  <div className="w-2 h-2 sm:w-3 sm:h-3 rounded-full bg-blue-600"></div> Unidades
+                </div>
+              </div>
+
+            </div>
+          </div>
+        </div>
+      );
+    };
+
+    // Renderizar la aplicación React
+    ReactDOM.render(<App />, document.getElementById('root'));
+
+</script>
+
+</body>
+</html>
